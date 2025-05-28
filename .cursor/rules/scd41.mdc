@@ -1,0 +1,6 @@
+---
+description: 
+globs: 
+alwaysApply: true
+---
+The device has an SCD41 sensor attached to GPIO4 and GPIO5 (I2C). Use the adafruit_scd4x library to interface with it.

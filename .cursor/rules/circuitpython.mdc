@@ -1,0 +1,6 @@
+---
+description: 
+globs: 
+alwaysApply: true
+---
+The device is running CircuitPython version ^9.2.7 on a Raspberry Pi Pico 2 W. Use the CircuitPython docs.

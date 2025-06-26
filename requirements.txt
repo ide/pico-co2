@@ -1,4 +1,4 @@
-adafruit_st7789==1.6.1
-adafruit_scd4x==1.4.2
 adafruit_logging==5.2.5
 adafruit_minimqtt==8.0.0
+adafruit_scd4x==1.4.2
+adafruit_st7789==1.6.1

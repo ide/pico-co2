@@ -29,8 +29,8 @@ def create_logger() -> adafruit_logging.Logger:
     log_filename = os.getenv("LOG_FILE")
     if log_filename and not storage.getmount("/").readonly:
         handler = _file_handler(logger, log_filename)
-        log_level_name = os.getenv("LOG_LEVEL", "INFO").upper()
-        log_level = getattr(adafruit_logging, log_level_name, adafruit_logging.INFO)
+        log_level_name = os.getenv("LOG_LEVEL", "ERROR").upper()
+        log_level = getattr(adafruit_logging, log_level_name, adafruit_logging.ERROR)
         handler.setLevel(log_level)
         logger.addHandler(handler)
 

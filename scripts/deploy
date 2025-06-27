@@ -26,7 +26,6 @@ if ! command -v circup &> /dev/null; then
   exit 1
 fi
 
-# Replace Python circup.find_device() call with direct Bash implementation
 echo 'Detecting your CircuitPython device...'
 if [[ "$OSTYPE" == "darwin"* ]]; then
     # macOS: Check /Volumes for CIRCUITPY

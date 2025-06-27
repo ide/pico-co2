@@ -1,12 +1,12 @@
 import board
 import busio
+from collections import namedtuple
 import digitalio
-import displayio
-import fourwire
 import os
 import time
 import traceback
 import binascii
+import mdns
 import microcontroller
 import supervisor
 import wifi
@@ -14,8 +14,7 @@ import socketpool
 import adafruit_logging
 import adafruit_minimqtt.adafruit_minimqtt as MQTT
 import adafruit_scd4x
-import adafruit_st7789
-from collections import namedtuple
+
 
 from logging import create_logger
 from mqtt import publish_homeassistant_discovery_messages, publish_sensor_data
@@ -29,13 +28,12 @@ def main(logger: adafruit_logging.Logger) -> None:
     led.switch_to_output()
     led.value = True
 
-    init_display(logger)
-
-    logger.info("Initializing CO2 sensor...")
+    # Activate the CO2 sensor
     scd4x = adafruit_scd4x.SCD4X(busio.I2C(scl=board.GP5, sda=board.GP4))
     scd4x.start_periodic_measurement()
-    logger.info("CO2 sensor initialized and started periodic measurement")
+    logger.info("Started periodic CO2 measurement")
 
+    # Connect to the Wi-Fi network
     logger.info("Connecting to the local Wi-Fi network...")
     wifi.radio.hostname = os.getenv("WIFI_HOSTNAME")
     wifi.radio.connect(
@@ -49,6 +47,12 @@ def main(logger: adafruit_logging.Logger) -> None:
     )
     pool = socketpool.SocketPool(wifi.radio)
 
+    # Advertise a local hostname with mDNS for pinging the device
+    mdns_server = mdns.Server(wifi.radio)
+    mdns_server.hostname = wifi.radio.hostname
+    logger.info("Advertised mDNS hostname: %s", mdns_server.hostname)
+
+    # Connect to the MQTT broker
     logger.info("Connecting to the MQTT broker...")
     mqtt = MQTT.MQTT(
         broker=os.getenv("MQTT_HOSTNAME"),
@@ -64,9 +68,9 @@ def main(logger: adafruit_logging.Logger) -> None:
     mqtt_device_id = binascii.hexlify(microcontroller.cpu.uid).decode("utf-8")
     mqtt_state_topic = f"sensor/{mqtt_device_id}/state"
     publish_homeassistant_discovery_messages(mqtt, mqtt_device_id, mqtt_state_topic)
-    logger.info("Advertised Home Assistant discovery messages")
+    logger.info("Advertised Home Assistant MQTT discovery messages")
 
-    logger.info("Starting CO2 monitoring...")
+    logger.info("Monitoring CO2 sensor...")
     readings: list[SensorReading] = []
     last_publish_time = time.monotonic()
     publish_interval_seconds = 60
@@ -85,7 +89,7 @@ def main(logger: adafruit_logging.Logger) -> None:
 
         # Add reading to buffer
         readings.append(SensorReading(co2, temperature, humidity))
-        logger.info("CO2 %dppm, %.1fC, RH %.1f%%", co2, temperature, humidity)
+        logger.info("CO2 %d ppm, %.1f°C, RH %.1f%%", co2, temperature, humidity)
 
         # Publish to MQTT every publishing interval
         current_time = time.monotonic()
@@ -99,7 +103,7 @@ def main(logger: adafruit_logging.Logger) -> None:
             avg_humidity = sum(reading.humidity for reading in readings) / reading_count
 
             logger.info(
-                "Publishing average: CO2 %.1fppm, %.1fC, RH %.1f%% (%d %s)",
+                "Publishing average: CO2 %.1f ppm, %.1f°C, RH %.1f%% (%d %s)",
                 avg_co2,
                 avg_temperature,
                 avg_humidity,
@@ -118,24 +122,6 @@ def main(logger: adafruit_logging.Logger) -> None:
 
             last_publish_time = current_time
             readings.clear()
-            logger.info("Published sensor data to MQTT")
-
-
-def init_display(logger: adafruit_logging.Logger) -> adafruit_st7789.ST7789:
-    displayio.release_displays()
-
-    logger.info("Initializing display...")
-    spi = busio.SPI(clock=board.GP18, MOSI=board.GP19)
-    display_bus = fourwire.FourWire(spi, command=board.GP16, chip_select=board.GP17)
-    display = adafruit_st7789.ST7789(
-        display_bus,
-        rotation=270,
-        width=320,
-        height=240,
-        backlight_pin=board.GP20,
-    )
-    display.brightness = 0.15
-    return display
 
 
 logger = create_logger()

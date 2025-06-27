@@ -1,20 +1,21 @@
-import board
-import busio
 from collections import namedtuple
-import digitalio
 import os
 import time
 import traceback
 import binascii
+
+import board
+import busio
+import digitalio
 import mdns
 import microcontroller
+import socketpool
 import supervisor
 import wifi
-import socketpool
+
 import adafruit_logging
 import adafruit_minimqtt.adafruit_minimqtt as MQTT
 import adafruit_scd4x
-
 
 from logging import create_logger
 from mqtt import publish_homeassistant_discovery_messages, publish_sensor_data

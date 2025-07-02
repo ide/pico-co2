@@ -30,7 +30,7 @@ def main(logger: adafruit_logging.Logger) -> None:
     led.value = True
 
     # Activate the CO2 sensor
-    scd4x = adafruit_scd4x.SCD4X(busio.I2C(scl=board.GP5, sda=board.GP4))
+    scd4x = adafruit_scd4x.SCD4X(busio.I2C(scl=board.GP3, sda=board.GP2))
     scd4x.start_periodic_measurement()
     logger.info("Started periodic CO2 measurement")
 

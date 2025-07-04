@@ -27,6 +27,8 @@ def publish_homeassistant_discovery_messages(
                 "state_topic": f"{base_state_topic}/co2",
                 "unit_of_measurement": "ppm",
                 "state_class": "measurement",
+                "icon": "mdi:molecule-co2",
+                "suggested_display_precision": 0,
             }
         ),
         retain=True,
@@ -46,6 +48,8 @@ def publish_homeassistant_discovery_messages(
                 "state_topic": f"{base_state_topic}/temperature",
                 "unit_of_measurement": "°C",
                 "state_class": "measurement",
+                "icon": "mdi:thermometer",
+                "suggested_display_precision": 1,
             }
         ),
         retain=True,
@@ -65,6 +69,8 @@ def publish_homeassistant_discovery_messages(
                 "state_topic": f"{base_state_topic}/humidity",
                 "unit_of_measurement": "%",
                 "state_class": "measurement",
+                "icon": "mdi:water-percent",
+                "suggested_display_precision": 0,
             }
         ),
         retain=True,

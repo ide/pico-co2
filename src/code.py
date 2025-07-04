@@ -67,9 +67,9 @@ def main(logger: adafruit_logging.Logger) -> None:
     logger.info("Connected to the MQTT broker")
 
     mqtt_device_id = binascii.hexlify(microcontroller.cpu.uid).decode("utf-8")
-    mqtt_state_topic = f"sensor/{mqtt_device_id}/state"
-    publish_homeassistant_discovery_messages(mqtt, mqtt_device_id, mqtt_state_topic)
-    logger.info("Advertised Home Assistant MQTT discovery messages")
+    mqtt_base_state_topic = f"sensor/{mqtt_device_id}/state"
+    publish_homeassistant_discovery_messages(mqtt, mqtt_device_id, mqtt_base_state_topic)
+    logger.info("Advertised Home Assistant MQTT discovery messages (device ID: %s)", mqtt_device_id)
 
     logger.info("Monitoring CO2 sensor...")
     readings: list[SensorReading] = []
@@ -114,7 +114,7 @@ def main(logger: adafruit_logging.Logger) -> None:
             led.value = True
             publish_sensor_data(
                 mqtt,
-                mqtt_state_topic,
+                mqtt_base_state_topic,
                 avg_co2,
                 avg_temperature,
                 avg_humidity,

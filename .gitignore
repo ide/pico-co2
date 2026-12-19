@@ -1,5 +1,9 @@
 # macOS
 .DS_Store
 
+# Python bytecode
+__pycache__/
+*.py[cod]
+
 # User-specific configuration
 /src/settings.toml

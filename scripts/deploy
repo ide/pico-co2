@@ -5,64 +5,110 @@ set -euo pipefail
 script_directory="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 project_directory="$script_directory/.."
 
+usage() {
+  echo "Usage: $(basename "$0") [-d] [-h]"
+  echo 'Deploy src/ to a connected CircuitPython device.'
+  echo '  -d  Install or update dependencies from requirements.txt with circup.'
+  echo '  -h  Show this help message.'
+  echo 'Set CIRCUITPY_DEVICE_PATH to specify the CIRCUITPY mount path explicitly.'
+}
+
+if [[ "${1:-}" == '--help' ]]; then
+  usage
+  exit 0
+fi
+
 install_dependencies=false
-while getopts ":d" opt; do
-  case $opt in
+while getopts ":dh" opt; do
+  case "$opt" in
     d)
       install_dependencies=true
       ;;
-    *)
+    h)
+      usage
+      exit 0
+      ;;
+    \?)
+      echo "Unknown option: -$OPTARG" >&2
+      usage >&2
+      exit 1
       ;;
   esac
 done
+shift $((OPTIND - 1))
+
+if [ "$#" -gt 0 ]; then
+  echo "Unexpected arguments: $*" >&2
+  usage >&2
+  exit 1
+fi
 
 if ! command -v rsync &> /dev/null; then
-  echo 'rsync is not installed on this computer. rsync is used to copy the application code to your device. Install it using the package manager you use with your OS.'
+  echo 'rsync is not installed on this computer. rsync is used to copy the application code to your device. Install it using your OS package manager.' >&2
   exit 1
 fi
 
-if ! command -v circup &> /dev/null; then
-  echo 'circup is not installed on this computer. circup is used to install CircuitPython dependencies on your device. Install it by following the instructions in the rshell repository at: https://github.com/adafruit/circup'
-  exit 1
-fi
-
-echo 'Detecting your CircuitPython device...'
-if [[ "$OSTYPE" == "darwin"* ]]; then
-    # macOS: Check /Volumes for CIRCUITPY
-    device_path="/Volumes/CIRCUITPY"
-    if [ ! -d "$device_path" ]; then
-        echo 'Could not detect a connected CircuitPython device. Make sure your device is flashed with CircuitPython and connected to your computer with a USB data cable.'
-        exit 1
-    fi
-elif [[ "$OSTYPE" == "linux"* ]]; then
-    # Linux: Check /media/$USER for CIRCUITPY
-    device_path="/media/$USER/CIRCUITPY"
-    if [ ! -d "$device_path" ]; then
-        # Also check /run/media/$USER for CIRCUITPY (for some Linux distros)
-        device_path="/run/media/$USER/CIRCUITPY"
-        if [ ! -d "$device_path" ]; then
-            echo 'Could not detect a connected CircuitPython device. Make sure your device is flashed with CircuitPython and connected to your computer with a USB data cable.'
-            exit 1
-        fi
-    fi
-else
-    echo "Unsupported operating system: $OSTYPE"
+if [ -n "${CIRCUITPY_DEVICE_PATH:-}" ]; then
+  device_path="$CIRCUITPY_DEVICE_PATH"
+  if [ ! -d "$device_path" ]; then
+    echo "Could not find CircuitPython device directory at CIRCUITPY_DEVICE_PATH: $device_path. Make sure the path exists and points to a mounted CIRCUITPY drive." >&2
     exit 1
+  fi
+else
+  echo 'Detecting your CircuitPython device...'
+  if [[ "$OSTYPE" == "darwin"* ]]; then
+    candidates=("/Volumes/CIRCUITPY")
+  elif [[ "$OSTYPE" == "linux"* ]]; then
+    candidates=("/media/${USER:-}/CIRCUITPY" "/run/media/${USER:-}/CIRCUITPY")
+  else
+    echo "Unsupported operating system: $OSTYPE. Set CIRCUITPY_DEVICE_PATH to specify the CIRCUITPY mount path explicitly." >&2
+    exit 1
+  fi
+
+  device_path=""
+  for candidate in "${candidates[@]}"; do
+    if [ -d "$candidate" ]; then
+      device_path="$candidate"
+      break
+    fi
+  done
+
+  if [ -z "$device_path" ]; then
+    echo 'Could not detect a connected CircuitPython device. Make sure your device is flashed with CircuitPython and connected with a USB data cable, or set CIRCUITPY_DEVICE_PATH.' >&2
+    exit 1
+  fi
 fi
 echo "Found device at $device_path"
 
-if [ $install_dependencies = true ] || \
+if [ "$install_dependencies" = true ] || \
    [ ! -d "$device_path/lib" ] || \
    [ -z "$(ls -A "$device_path/lib")" ]; then
+  if ! command -v circup &> /dev/null; then
+    echo 'circup is not installed on this computer. circup is used to install CircuitPython dependencies on your device. Install it by following the instructions in the circup repository at: https://github.com/adafruit/circup' >&2
+    exit 1
+  fi
   echo 'Installing dependencies...'
-  circup install --requirement "$project_directory/requirements.txt"
+  circup --path "$device_path" install --requirement "$project_directory/requirements.txt"
   echo 'Finished installing dependencies'
 fi
 
 echo 'Copying application code...'
+
+rsync_excludes=(
+  --include='/._*' --exclude='/.*'
+  --exclude='/boot_out.txt' --exclude='/lib/'
+  --exclude='/log.txt'
+  --exclude='__pycache__/' --exclude='*.pyc'
+)
+# Exclude settings.toml only when the repository does not provide src/settings.toml
+if [ ! -f "$project_directory/src/settings.toml" ]; then
+  rsync_excludes+=(--exclude='/settings.toml')
+  echo 'Preserving existing settings.toml on device (src/settings.toml not found in repository)'
+else
+  echo 'Overwriting settings.toml on device with src/settings.toml from repository'
+fi
+
 rsync --verbose --recursive --delete --checksum \
-  --include='/._*' --exclude "/.*" \
-  --exclude "/boot_out.txt" --exclude "/lib/" \
-  --exclude "/log.txt" \
+  "${rsync_excludes[@]}" \
   "$project_directory/src/" "$device_path"
 echo 'Finished copying application code'
